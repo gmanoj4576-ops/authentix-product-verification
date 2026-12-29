@@ -89,6 +89,7 @@
         <!-- Verification Code Form -->
         <form action="{{ url_for('verification.submit_verification_code') }}" method="POST">
           <input type="hidden" name="qr_reference" value="{{ qr_reference }}">
+          <input type="hidden" name="qr_token" value="{{ qr_token or '' }}">
 
           <div class="mb-4 text-center">
             <label class="form-label text-cyan fw-bold fs-5 mb-1">

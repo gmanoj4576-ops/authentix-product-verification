@@ -1,4 +1,4 @@
-from flask import Flask, render_template, jsonify, send_from_directory
+from flask import Flask, render_template, jsonify, send_from_directory, request, send_file
 from flask_cors import CORS
 import os
 from config import Config
@@ -31,15 +31,28 @@ def create_app():
     def index():
         return render_template('index.html')
 
-    # Serve QR images dynamically from /tmp/qrcodes or static/qrcodes
+    # Serve QR images dynamically from /tmp/qrcodes, static/qrcodes, or on-the-fly in memory
     @app.route('/static/qrcodes/<filename>')
     def serve_qr(filename):
+        signed_token = request.args.get('d', '').strip() or None
+        if signed_token and filename.endswith('.png'):
+            from services.qr_service import build_verify_url, generate_qr_bytes
+            qr_ref = filename[:-4]
+            buf = generate_qr_bytes(build_verify_url(qr_ref, domain_url=request.host_url, signed_token=signed_token))
+            return send_file(buf, mimetype='image/png')
+
         file_path = os.path.join(Config.QR_FOLDER, filename)
         if os.path.exists(file_path):
             return send_from_directory(Config.QR_FOLDER, filename)
         static_qr = os.path.join(Config.STATIC_FOLDER, 'qrcodes', filename)
         if os.path.exists(static_qr):
             return send_from_directory(os.path.join(Config.STATIC_FOLDER, 'qrcodes'), filename)
+
+        if filename.startswith('ref-') and filename.endswith('.png'):
+            from services.qr_service import build_verify_url, generate_qr_bytes
+            qr_ref = filename[:-4]
+            buf = generate_qr_bytes(build_verify_url(qr_ref, domain_url=request.host_url))
+            return send_file(buf, mimetype='image/png')
         return "QR Code not found", 404
 
     # Error Handlers (never expose internal tracebacks to customers)

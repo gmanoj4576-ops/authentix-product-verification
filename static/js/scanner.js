@@ -67,17 +67,31 @@ document.addEventListener('DOMContentLoaded', () => {
         console.log("QR Scanned successfully:", decodedText);
         stopCameraScanner();
 
-        // Extract QR reference token from URL or text
-        let refToken = decodedText;
-        if (decodedText.includes('?t=')) {
-            const urlObj = new URL(decodedText);
-            refToken = urlObj.searchParams.get('t');
-        } else if (decodedText.includes('/verify?t=')) {
-            refToken = decodedText.split('?t=')[1].split('&')[0];
+        const rawText = (decodedText || "").trim();
+        let refToken = rawText;
+        let dataToken = "";
+
+        if (rawText.includes('?t=') || rawText.includes('&t=')) {
+            try {
+                const parsedUrl = rawText.startsWith('http')
+                    ? new URL(rawText)
+                    : new URL(rawText, window.location.origin);
+                refToken = parsedUrl.searchParams.get('t') || "";
+                dataToken = parsedUrl.searchParams.get('d') || "";
+            } catch (e) {
+                const queryPart = rawText.split('?')[1] || "";
+                const params = new URLSearchParams(queryPart);
+                refToken = params.get('t') || "";
+                dataToken = params.get('d') || "";
+            }
         }
 
         if (refToken) {
-            window.location.href = `/verify?t=${encodeURIComponent(refToken)}`;
+            let targetUrl = `/verify?t=${encodeURIComponent(refToken)}`;
+            if (dataToken) {
+                targetUrl += `&d=${encodeURIComponent(dataToken)}`;
+            }
+            window.location.href = targetUrl;
         } else {
             alert("Scanned QR does not contain a valid AUTHENTIX reference URL.");
         }

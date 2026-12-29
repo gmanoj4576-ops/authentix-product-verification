@@ -1,18 +1,33 @@
 from flask import Blueprint, request, jsonify, render_template, redirect, url_for
 import database.db as db
 from services.verification_service import process_verification
+from services.qr_service import verify_product_token
 
 verification_bp = Blueprint('verification', __name__)
+
+
+def _restore_if_missing(qr_ref, qr_token):
+    """Restores a signed stateless product record into the active DB instance if missing."""
+    product = db.get_product_by_ref(qr_ref)
+    if product or not qr_token:
+        return product
+    restored = verify_product_token(qr_token, expected_ref=qr_ref)
+    if restored:
+        db.create_product(restored)
+        return db.get_product_by_ref(qr_ref) or restored
+    return None
+
 
 @verification_bp.route('/verify', methods=['GET'])
 def verify_page():
     qr_ref = request.args.get('t', '').strip()
+    qr_token = request.args.get('d', '').strip()
     
     if not qr_ref:
         # Show general scan / enter reference page
-        return render_template('verify.html', product=None, qr_reference="")
+        return render_template('verify.html', product=None, qr_reference="", qr_token="")
 
-    product = db.get_product_by_ref(qr_ref)
+    product = _restore_if_missing(qr_ref, qr_token)
     
     if not product:
         # Record invalid attempt and render invalid result screen
@@ -28,14 +43,16 @@ def verify_page():
         return render_template('result_expired.html', product=product, result=result)
 
     # Valid product found: render verification page with basic product info and code prompt
-    return render_template('verify.html', product=product, qr_reference=qr_ref)
+    return render_template('verify.html', product=product, qr_reference=qr_ref, qr_token=qr_token)
 
 @verification_bp.route('/verify/submit', methods=['POST'])
 def submit_verification_code():
     qr_ref = request.form.get('qr_reference', '').strip()
+    qr_token = request.form.get('qr_token', '').strip()
     code = request.form.get('verification_code', '').strip()
     device_info = request.user_agent.string or "Browser Scanner"
 
+    _restore_if_missing(qr_ref, qr_token)
     result = process_verification(qr_ref, code, device_info=device_info, source="web_form")
 
     if result['status'] == 'VERIFIED':

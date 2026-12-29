@@ -7,7 +7,11 @@ from services.qr_service import (
     generate_verification_code,
     generate_qr_reference,
     hash_verification_code,
-    generate_qr_image
+    generate_qr_image,
+    get_default_product_image,
+    sign_product_token,
+    build_verify_url,
+    generate_qr_bytes
 )
 from ml.anomaly_detector import calculate_product_risk
 from config import Config
@@ -91,12 +95,8 @@ def register_product():
         
         # Step 4: Hash Verification Code securely
         code_hash = hash_verification_code(verification_code)
-        
-        # Step 5: Generate QR Image containing ONLY the QR Reference URL
-        domain_url = request.host_url
-        qr_image_url, encoded_url = generate_qr_image(qr_reference, domain_url=domain_url)
 
-        # Step 6: Store product in database
+        # Step 5: Store product in database (use distinct category default image if none provided)
         product_data = {
             "product_id": product_id,
             "product_name": product_name,
@@ -107,11 +107,18 @@ def register_product():
             "manufacturing_date": mfg_date,
             "expiry_date": exp_date,
             "description": description,
-            "image_url": image_url or 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80',
+            "image_url": image_url or get_default_product_image(category),
             "qr_reference": qr_reference,
             "verification_code_hash": code_hash,
             "status": "Active"
         }
+
+        # Step 6: Generate signed token & QR Image containing ONLY the QR Reference URL
+        domain_url = request.host_url
+        signed_token = sign_product_token(product_data)
+        qr_image_url, encoded_url = generate_qr_image(
+            qr_reference, domain_url=domain_url, signed_token=signed_token
+        )
         
         db.create_product(product_data)
         db.log_audit(session.get('admin_email'), 'PRODUCT_REGISTERED', f"Registered product {product_id} ({product_name})")
@@ -121,7 +128,8 @@ def register_product():
             "product": product_data,
             "verification_code": verification_code,
             "qr_image_url": qr_image_url,
-            "encoded_url": encoded_url
+            "encoded_url": encoded_url,
+            "signed_token": signed_token
         }
 
         return redirect(url_for('products.registration_success'))
@@ -163,51 +171,66 @@ def disable_product(product_id):
 @products_bp.route('/admin/qr/<product_id>')
 @login_required
 def qr_display(product_id):
+    last_reg = session.get('last_registered') or {}
     product = db.get_product_by_id(product_id)
+    if not product and last_reg.get('product', {}).get('product_id') == product_id:
+        product = last_reg['product']
+        db.create_product(product)
+
     if not product:
         flash('Product not found.', 'danger')
         return redirect(url_for('products.product_list'))
 
     qr_ref = product['qr_reference']
-    file_path = os.path.join(Config.QR_FOLDER, f"{qr_ref}.png")
     domain_url = request.host_url
-    if not os.path.exists(file_path):
-        generate_qr_image(qr_ref, domain_url=domain_url)
-
-    qr_image_path = f"/static/qrcodes/{qr_ref}.png"
-    encoded_url = f"{domain_url.rstrip('/')}/verify?t={qr_ref}"
-
-    last_reg = session.get('last_registered') or {}
+    signed_token = None
     verification_code = None
     if last_reg.get('product', {}).get('product_id') == product_id:
         verification_code = last_reg.get('verification_code')
+        signed_token = last_reg.get('signed_token')
+    if not signed_token:
+        signed_token = sign_product_token(product)
+
+    qr_image_path, encoded_url = generate_qr_image(
+        qr_ref, domain_url=domain_url, signed_token=signed_token
+    )
 
     return render_template(
         'admin/qr_display.html',
         product=product,
         qr_image_path=qr_image_path,
         encoded_url=encoded_url,
-        verification_code=verification_code
+        verification_code=verification_code,
+        signed_token=signed_token
     )
 
 @products_bp.route('/admin/products/<product_id>/download-qr')
 @login_required
 def download_qr(product_id):
+    last_reg = session.get('last_registered') or {}
     product = db.get_product_by_id(product_id)
-    if not product:
+    if not product and last_reg.get('product', {}).get('product_id') == product_id:
+        product = last_reg['product']
+
+    qr_ref = request.args.get('ref', '').strip() or (product['qr_reference'] if product else '')
+    signed_token = request.args.get('d', '').strip() or (
+        last_reg.get('signed_token') if last_reg.get('product', {}).get('product_id') == product_id else None
+    )
+
+    if not qr_ref:
         return "Product not found", 404
 
-    qr_ref = product['qr_reference']
-    file_path = os.path.join(Config.QR_FOLDER, f"{qr_ref}.png")
+    if not signed_token and product:
+        signed_token = sign_product_token(product)
 
-    if not os.path.exists(file_path):
-        # Regenerate if missing
-        generate_qr_image(qr_ref, domain_url=request.host_url)
+    verify_url = build_verify_url(qr_ref, domain_url=request.host_url, signed_token=signed_token)
+    buf = generate_qr_bytes(verify_url)
 
     return send_file(
-        file_path,
+        buf,
+        mimetype='image/png',
         as_attachment=True,
-        download_name=f"AUTHENTIX_QR_{product['product_id']}_{qr_ref}.png"
+        download_name=f"AUTHENTIX_QR_{product_id}_{qr_ref}.png"
     )
 
 @products_bp.route('/admin/logs')

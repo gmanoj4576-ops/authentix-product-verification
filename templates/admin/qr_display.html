@@ -46,7 +46,7 @@
 
       <!-- Control Buttons -->
       <div class="d-flex justify-content-center gap-2 mt-4">
-        <a href="{{ url_for('products.download_qr', product_id=product.product_id) }}" class="btn btn-cyan">
+        <a href="{{ url_for('products.download_qr', product_id=product.product_id, ref=product.qr_reference, d=signed_token) }}" class="btn btn-cyan">
           <i class="fa-solid fa-download me-2"></i> Download QR Image
         </a>
         <button type="button" class="btn btn-outline-cyber" onclick="window.print();">
