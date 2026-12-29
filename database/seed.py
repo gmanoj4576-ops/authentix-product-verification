@@ -144,6 +144,84 @@ SAMPLE_PRODUCTS = [
     }
 ]
 
+FIXED_TEST_PRODUCTS = [
+    {
+        "product_id": "AUTH-2026-38157",
+        "product_name": "Organic Green Tea Pack",
+        "brand": "PureLeaf",
+        "category": "Food & Beverage",
+        "manufacturer": "PureLeaf Naturals",
+        "batch_number": "BATCH-GT-2026-01",
+        "manufacturing_date": "2026-10-01",
+        "expiry_date": "2028-10-01",
+        "description": "100% organic Himalayan green tea leaves.",
+        "image_url": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80",
+        "qr_reference": "ref-5b519362c8654e36",
+        "verification_code": "Q5BZ-N77F-4PXM",
+        "status": "Active"
+    },
+    {
+        "product_id": "AUTH-2026-41657",
+        "product_name": "Wireless Noise-Cancelling Earbuds",
+        "brand": "SonicWave",
+        "category": "Electronics",
+        "manufacturer": "SonicWave Audio Tech",
+        "batch_number": "BATCH-SW-2026-02",
+        "manufacturing_date": "2026-10-15",
+        "expiry_date": "2030-10-15",
+        "description": "Active noise-cancelling Bluetooth 5.3 earbuds.",
+        "image_url": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80",
+        "qr_reference": "ref-ed15f681553a4550",
+        "verification_code": "GVWL-ZWBS-7PK4",
+        "status": "Active"
+    },
+    {
+        "product_id": "AUTH-2026-06945",
+        "product_name": "Vitamin C Brightening Serum",
+        "brand": "GlowDerm",
+        "category": "Cosmetics",
+        "manufacturer": "GlowDerm Labs",
+        "batch_number": "BATCH-GD-2026-03",
+        "manufacturing_date": "2026-11-01",
+        "expiry_date": "2028-05-01",
+        "description": "20% Vitamin C + Hyaluronic Acid facial serum.",
+        "image_url": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80",
+        "qr_reference": "ref-8fde606a2e194865",
+        "verification_code": "724D-F96P-D8WF",
+        "status": "Active"
+    },
+    {
+        "product_id": "AUTH-2026-64159",
+        "product_name": "Insulated Stainless Water Bottle",
+        "brand": "HydroPeak",
+        "category": "Lifestyle",
+        "manufacturer": "HydroPeak Gear Co.",
+        "batch_number": "BATCH-HP-2026-04",
+        "manufacturing_date": "2026-11-10",
+        "expiry_date": "2035-11-10",
+        "description": "Double-wall vacuum insulated 1L bottle.",
+        "image_url": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80",
+        "qr_reference": "ref-0968f5b0e4484e45",
+        "verification_code": "F5CT-KPZF-KTKL",
+        "status": "Active"
+    },
+    {
+        "product_id": "AUTH-2026-02310",
+        "product_name": "Herbal Pain Relief Balm",
+        "brand": "AyurVeda Plus",
+        "category": "Healthcare",
+        "manufacturer": "AyurVeda Formulations",
+        "batch_number": "BATCH-AV-2026-05",
+        "manufacturing_date": "2026-12-01",
+        "expiry_date": "2028-12-01",
+        "description": "Fast-acting natural eucalyptus and wintergreen balm.",
+        "image_url": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80",
+        "qr_reference": "ref-a7b1cbc3b9f542c7",
+        "verification_code": "VEEX-N6B3-77AC",
+        "status": "Active"
+    }
+]
+
 def seed_database():
     print("[AUTHENTIX Seed] Initializing database...")
     db.init_db()
@@ -189,6 +267,35 @@ def seed_database():
         db.create_product(product_record)
         seeded_products.append((product_record, ver_code))
         print(f" -> Product registered: {prod['product_id']} | Code: {ver_code} | Ref: {qr_ref}")
+
+    # Seed fixed test products with deterministic QR references & verification codes
+    for prod in FIXED_TEST_PRODUCTS:
+        existing = db.get_product_by_id(prod['product_id'])
+        if existing:
+            generate_qr_image(existing['qr_reference'])
+            continue
+
+        code_hash = hash_verification_code(prod['verification_code'])
+        generate_qr_image(prod['qr_reference'])
+
+        product_record = {
+            "product_id": prod['product_id'],
+            "product_name": prod['product_name'],
+            "brand": prod['brand'],
+            "category": prod['category'],
+            "manufacturer": prod['manufacturer'],
+            "batch_number": prod['batch_number'],
+            "manufacturing_date": prod['manufacturing_date'],
+            "expiry_date": prod['expiry_date'],
+            "description": prod['description'],
+            "image_url": prod['image_url'],
+            "qr_reference": prod['qr_reference'],
+            "verification_code_hash": code_hash,
+            "status": prod['status']
+        }
+        db.create_product(product_record)
+        seeded_products.append((product_record, prod['verification_code']))
+        print(f" -> Fixed test product registered: {prod['product_id']} | Ref: {prod['qr_reference']}")
 
     # 3. Seed Realistic Verification History Logs for AI Analytics & Chart.js Demo
     print("[AUTHENTIX Seed] Generating historical verification logs for AI telemetry...")
