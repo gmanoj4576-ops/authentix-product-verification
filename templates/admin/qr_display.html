@@ -33,7 +33,11 @@
 
         <div class="p-3 bg-dark bg-opacity-75 rounded-3 mb-4 border border-warning border-opacity-50">
           <span class="text-warning small d-block fw-bold mb-1"><i class="fa-solid fa-key me-1"></i> Verification Code (Package Label)</span>
-          <div class="font-code text-white fs-3 fw-extrabold letter-spacing-2">X7K9-P4M2-Q8T6</div>
+          {% if verification_code %}
+            <div class="font-code text-white fs-3 fw-extrabold letter-spacing-2">{{ verification_code }}</div>
+          {% else %}
+            <div class="font-code text-light fs-6 fw-semibold">Stored securely as hash (shown at registration)</div>
+          {% endif %}
           <small class="text-muted d-block mt-1">Note: Verification Code is printed separately and is NOT encoded inside the QR link.</small>
         </div>
 

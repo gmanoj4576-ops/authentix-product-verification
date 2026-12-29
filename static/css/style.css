@@ -19,8 +19,8 @@
   --danger-glow: rgba(239, 68, 68, 0.3);
   
   --text-main: #F8FAFC;
-  --text-muted: #94A3B8;
-  --text-dim: #64748B;
+  --text-muted: #CBD5E1;
+  --text-dim: #94A3B8;
   
   --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-code: 'JetBrains Mono', monospace;
@@ -311,11 +311,44 @@ a:hover {
   border: 2px dashed var(--cyan);
 }
 
+/* Typography & Contrast Utilities */
+.text-muted {
+  color: var(--text-muted) !important;
+}
+
+.text-cyan {
+  color: var(--cyan) !important;
+}
+
+.font-code {
+  font-family: var(--font-code);
+}
+
+.form-control,
+.form-select {
+  color: var(--text-main);
+  background-color: rgba(15, 23, 42, 0.9);
+  border-color: var(--border-color);
+}
+
+.form-control::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1;
+}
+
+.form-control:focus,
+.form-select:focus {
+  color: var(--text-main);
+  background-color: rgba(15, 23, 42, 0.95);
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 0.2rem rgba(0, 242, 254, 0.2);
+}
+
 /* Footer */
 footer {
   margin-top: auto;
   border-top: 1px solid var(--border-color);
   background: rgba(7, 10, 19, 0.95);
   padding: 2rem 0;
-  color: var(--text-dim);
+  color: var(--text-muted);
 }

@@ -168,11 +168,27 @@ def qr_display(product_id):
         flash('Product not found.', 'danger')
         return redirect(url_for('products.product_list'))
 
-    qr_image_path = f"/static/qrcodes/{product['qr_reference']}.png"
+    qr_ref = product['qr_reference']
+    file_path = os.path.join(Config.QR_FOLDER, f"{qr_ref}.png")
     domain_url = request.host_url
-    encoded_url = f"{domain_url.rstrip('/')}/verify?t={product['qr_reference']}"
+    if not os.path.exists(file_path):
+        generate_qr_image(qr_ref, domain_url=domain_url)
 
-    return render_template('admin/qr_display.html', product=product, qr_image_path=qr_image_path, encoded_url=encoded_url)
+    qr_image_path = f"/static/qrcodes/{qr_ref}.png"
+    encoded_url = f"{domain_url.rstrip('/')}/verify?t={qr_ref}"
+
+    last_reg = session.get('last_registered') or {}
+    verification_code = None
+    if last_reg.get('product', {}).get('product_id') == product_id:
+        verification_code = last_reg.get('verification_code')
+
+    return render_template(
+        'admin/qr_display.html',
+        product=product,
+        qr_image_path=qr_image_path,
+        encoded_url=encoded_url,
+        verification_code=verification_code
+    )
 
 @products_bp.route('/admin/products/<product_id>/download-qr')
 @login_required
